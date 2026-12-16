@@ -1,7 +1,7 @@
 pipeline {
     agent any
     stages {
-        stage ('PULL-STAGE') {
+        stage ('PULL-1-STAGE') {
             steps {
                 echo 'PULL SUCCESS'
             }
