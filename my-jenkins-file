@@ -4,22 +4,56 @@ pipeline {
 
     stages {
 
-        stage('Build') {
+        stage('PULL-1-STAGE') {
             steps {
-                echo 'Building Application'
+                echo 'PULL SUCCESS'
             }
         }
 
-        stage('Test') {
+        stage('BUILD-STAGE') {
             steps {
-                echo 'Testing Application'
+                echo 'MAVEN BUILD STARTED'
+                sh 'mvn clean verify'
+                echo 'BUILD SUCCESS'
             }
         }
 
-        stage('Deploy') {
+        stage('TEST-STAGE') {
             steps {
-                echo 'Deploying Application'
+                echo 'SONARQUBE ANALYSIS STARTED'
+
+                withCredentials([
+                    string(
+                        credentialsId: 'sonarqube-token',
+                        variable: 'SONAR_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+                        -Dsonar.projectKey=my-sonarqube-project \
+                        -Dsonar.projectName=my-sonarqube-project \
+                        -Dsonar.host.url=http://13.213.233.70:9000 \
+                        -Dsonar.token=sqp_997af2b2eb91e9fc4499bd99c875e67613b572ca
+                    '''
+                }
+
+                echo 'SONARQUBE ANALYSIS COMPLETED'
+            }
+        }
+
+        stage('QUALITY-GATE') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        stage('DEPLOY-STAGE') {
+            steps {
+                echo 'DEPLOY SUCCESS'
             }
         }
     }
 }
+
