@@ -1,0 +1,65 @@
+
+pipeline {
+    agent any
+
+    options {
+        skipDefaultCheckout(true)
+    }
+
+    stages {
+
+        stage('PULL-STAGE') {
+            steps {
+                git 'https://github.com/RoshanC-2411/jenkins-project.git'
+                echo 'PULL SUCCESS'
+            }
+        }
+
+        stage('BUILD-Maven') {
+            steps {
+                dir('backend') {
+                    sh 'java -version'
+                    sh 'mvn -version'
+                    sh 'mvn clean package -DskipTests'
+                }
+            }
+        }
+
+        stage('SonarQube-TEST') {
+            steps {
+                withSonarQubeEnv(
+                    installationName: 'sonarqube',
+                    credentialsId: 'sonar-cred'
+                ) {
+                    dir('backend') {
+                        sh '''
+                            mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+                            -Dsonar.projectKey=my-project-maven\
+                            -Dsonar.projectName=my-project-name
+                        '''
+                    }
+                }
+
+                echo 'SONARQUBE SCAN SUCCESS'
+            }
+        }
+
+        stage('QUALITY-GATE') {
+            steps {
+                timeout(time: 10, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true, credentialsId: 'sonar-cred'
+                    echo 'QUALITY-PASSED'
+                }
+
+                echo 'QUALITY-PASSED'
+            }
+        }
+
+        stage('DEPLOY-STAGE') {
+            steps {
+                echo 'DEPLOY SUCCESS'
+            }
+        }
+    }
+}
+
