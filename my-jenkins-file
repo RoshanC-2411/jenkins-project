@@ -13,7 +13,9 @@ pipeline {
         stage('BUILD-STAGE') {
             steps {
                 echo 'MAVEN BUILD STARTED'
+
                 sh 'mvn clean verify'
+
                 echo 'BUILD SUCCESS'
             }
         }
@@ -22,18 +24,14 @@ pipeline {
             steps {
                 echo 'SONARQUBE ANALYSIS STARTED'
 
-                withCredentials([
-                    string(
-                        credentialsId: 'sonarqube-token',
-                        variable: 'SONAR_TOKEN'
-                    )
-                ]) {
+                withSonarQubeEnv(
+                    installationName: 'SonarQube',
+                    credentialsId: 'sonar-cred'
+                ) {
                     sh '''
                         mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
                         -Dsonar.projectKey=my-sonarqube-project \
-                        -Dsonar.projectName=my-sonarqube-project \
-                        -Dsonar.host.url=http://13.213.233.70:9000 \
-                        -Dsonar.token=sqp_997af2b2eb91e9fc4499bd99c875e67613b572ca
+                        -Dsonar.projectName=my-sonarqube-project
                     '''
                 }
 
@@ -43,9 +41,13 @@ pipeline {
 
         stage('QUALITY-GATE') {
             steps {
+                echo 'CHECKING QUALITY GATE'
+
                 timeout(time: 5, unit: 'MINUTES') {
                     waitForQualityGate abortPipeline: true
                 }
+
+                echo 'QUALITY GATE PASSED'
             }
         }
 
@@ -55,5 +57,17 @@ pipeline {
             }
         }
     }
+
+    post {
+        success {
+            echo 'PIPELINE SUCCESS'
+        }
+
+        failure {
+            echo 'PIPELINE FAILED'
+        }
+    }
 }
+
+
 
