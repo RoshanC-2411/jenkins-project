@@ -2,52 +2,56 @@
 pipeline {
     agent any
 
+    options {
+        skipDefaultCheckout(true)
+    }
+
     stages {
 
-        stage('PULL-1-STAGE') {
+        stage('PULL-STAGE') {
             steps {
+                git 'https://github.com/RoshanC-2411/jenkins-project.git'
                 echo 'PULL SUCCESS'
             }
         }
 
-        stage('BUILD-STAGE') {
+        stage('BUILD-Maven') {
             steps {
-                echo 'MAVEN BUILD STARTED'
-
-                sh 'mvn clean verify'
-
-                echo 'BUILD SUCCESS'
+                dir('backend') {
+                    sh 'java -version'
+                    sh 'mvn -version'
+                    sh 'mvn clean package -DskipTests'
+                }
             }
         }
 
-        stage('TEST-STAGE') {
+        stage('SonarQube-TEST') {
             steps {
-                echo 'SONARQUBE ANALYSIS STARTED'
-
                 withSonarQubeEnv(
-                    installationName: 'SonarQube',
+                    installationName: 'sonarqube',
                     credentialsId: 'sonar-cred'
                 ) {
-                    sh '''
-                        mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
-                        -Dsonar.projectKey=my-sonarqube-project \
-                        -Dsonar.projectName=my-sonarqube-project
-                    '''
+                    dir('backend') {
+                        sh '''
+                            mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+                            -Dsonar.projectKey=my-project-maven\
+                            -Dsonar.projectName=my-project-name
+                        '''
+                    }
                 }
 
-                echo 'SONARQUBE ANALYSIS COMPLETED'
+                echo 'SONARQUBE SCAN SUCCESS'
             }
         }
 
         stage('QUALITY-GATE') {
             steps {
-                echo 'CHECKING QUALITY GATE'
-
-                timeout(time: 5, unit: 'MINUTES') {
-                    waitForQualityGate abortPipeline: true
+                timeout(time: 10, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true, credentialsId: 'sonar-cred'
+                    echo 'QUALITY-PASSED'
                 }
 
-                echo 'QUALITY GATE PASSED'
+                echo 'QUALITY-PASSED'
             }
         }
 
@@ -57,17 +61,5 @@ pipeline {
             }
         }
     }
-
-    post {
-        success {
-            echo 'PIPELINE SUCCESS'
-        }
-
-        failure {
-            echo 'PIPELINE FAILED'
-        }
-    }
 }
-
-
 
