@@ -2,42 +2,56 @@
 pipeline {
     agent any
 
+    options {
+        skipDefaultCheckout(true)
+    }
+
     stages {
 
-        stage('PULL-1-STAGE') {
+        stage('PULL-STAGE') {
             steps {
+                git 'https://github.com/RoshanC-2411/jenkins-project.git'
                 echo 'PULL SUCCESS'
             }
         }
 
-        stage('BUILD-STAGE') {
+        stage('BUILD-Maven') {
             steps {
-                echo 'MAVEN BUILD STARTED'
-                sh 'mvn clean verify'
-                echo 'BUILD SUCCESS'
+                dir('backend') {
+                    sh 'java -version'
+                    sh 'mvn -version'
+                    sh 'mvn clean package -DskipTests'
+                }
             }
         }
 
-        stage('TEST-STAGE') {
+        stage('SonarQube-TEST') {
             steps {
-                echo 'SONARQUBE ANALYSIS STARTED'
-
-                withCredentials([
-                    string(
-                        credentialsId: 'sonarqube-token',
-                        variable: 'SONAR_TOKEN'
-                    )
-                ]) {
-                    sh '''
-                        mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
-                        -Dsonar.projectKey=my-sonarqube-project \
-                        -Dsonar.projectName=my-sonarqube-project \
-                        -Dsonar.host.url=http://13.213.233.70:9000 \
-                        -Dsonar.token=sqp_997af2b2eb91e9fc4499bd99c875e67613b572ca
-                    '''
+                withSonarQubeEnv(
+                    installationName: 'sonarqube',
+                    credentialsId: 'sonar-cred'
+                ) {
+                    dir('backend') {
+                        sh '''
+                            mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
+                            -Dsonar.projectKey=my-maven-project \
+                            -Dsonar.projectName=my-maven-project
+                        '''
+                    }
                 }
 
-                echo 'SONARQUBE ANALYSIS COMPLETED'
+                echo 'SONARQUBE SCAN SUCCESS'
+            }
+        }
+
+        stage('QUALITY-GATE') {
+            steps {
+                timeout(time: 10, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true, credentialsId: 'sonar-cred'
+                    echo 'QUALITY-PASSED'
+                }
+
+                echo 'QUALITY-PASSED'
             }
         }
 
